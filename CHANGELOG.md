@@ -2,6 +2,10 @@
 
 ## 0.5.0 - 2026-08-16
 
+### Changed
+- The demo notebook now states that `ci` displays each confidence interval as a
+  vertical bar from its lower to upper bound (#89).
+
 ### Added
 
 - Added support for any number of categorical controls as absorbed fixed effects. The same controls now work with automatic bin selection and confidence intervals.
