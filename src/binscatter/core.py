@@ -68,6 +68,7 @@ def binscatter(
     categorical: Iterable[str] | str | None = None,
     num_bins: int | Literal["rule-of-thumb", "rot", "dpi"] = "dpi",
     return_type: Literal["plotly"] = "plotly",
+    regression_line: int | None = None,
     poly_line: int | None = None,
     ci: Literal["none", "pointwise", "rbc"] = "none",
     ci_level: float = 0.95,
@@ -85,6 +86,7 @@ def binscatter(
     categorical: Iterable[str] | str | None = None,
     num_bins: int | Literal["rule-of-thumb", "rot", "dpi"] = "dpi",
     return_type: Literal["native"] = "native",
+    regression_line: int | None = None,
     poly_line: int | None = None,
     ci: Literal["none", "pointwise", "rbc"] = "none",
     ci_level: float = 0.95,
@@ -101,6 +103,7 @@ def binscatter(
     categorical: Iterable[str] | str | None = None,
     num_bins: int | Literal["rule-of-thumb", "rot", "dpi"] = "dpi",
     return_type: Literal["plotly", "native"] = "plotly",
+    regression_line: int | None = None,
     poly_line: int | None = None,
     ci: Literal["none", "pointwise", "rbc"] = "none",
     ci_level: float = 0.95,
@@ -119,7 +122,11 @@ def binscatter(
             columns are still detected automatically.
         num_bins: Number of quantile bins to form, or ``"dpi"`` (default), ``"rule-of-thumb"`` (``"rot"``) for automatic selection.
         return_type: If ``plotly`` (default) return a Plotly figure; if ``native`` return a dataframe matching the input backend.
-        poly_line: Optional integer degree (1, 2, or 3) to fit a polynomial in ``x`` using the raw data (plus controls) and overlay it on the Plotly figure.
+        regression_line: Optional degree (1 for linear, 2 for quadratic, 3 for cubic)
+            for a global regression fitted to the underlying observations and evaluated
+            at average controls. The Plotly line does not fit or interpolate the bin
+            dots. This option does not change the dots or the native output.
+        poly_line: Compatibility alias for ``regression_line``. Do not pass both.
         ci: Confidence intervals to report alongside the dots. ``"pointwise"`` gives the
             heteroskedasticity-robust interval for the binscatter estimator itself, centred
             on each dot. ``"rbc"`` gives the robust bias-corrected interval for the
@@ -181,11 +188,18 @@ def binscatter(
             "num_bins must be an integer or one of 'dpi', 'rot', "
             f"'rule-of-thumb'; got {num_bins!r}."
         )
+    line_option = "poly_line"
+    if regression_line is not None:
+        if poly_line is not None:
+            raise TypeError("Pass either regression_line or poly_line, not both")
+        line_option = "regression_line"
+        poly_line = regression_line
+
     if poly_line is not None:
-        if not isinstance(poly_line, int):
-            raise TypeError("poly_line must be an integer in {1, 2, 3}")
+        if isinstance(poly_line, bool) or not isinstance(poly_line, int):
+            raise TypeError(f"{line_option} must be an integer in {{1, 2, 3}}")
         if poly_line not in (1, 2, 3):
-            raise ValueError("poly_line must be one of {1, 2, 3}")
+            raise ValueError(f"{line_option} must be one of {{1, 2, 3}}")
     if ci not in ("none", "pointwise", "rbc"):
         msg = f"Invalid ci option: {ci}. Expected one of 'none', 'pointwise', 'rbc'."
         raise ValueError(msg)
@@ -706,7 +720,7 @@ def _fit_polynomial_line(
 ) -> PolynomialFit:
     if not profile.polynomial_features or len(profile.polynomial_features) < degree:
         raise ValueError(
-            "Polynomial features not initialized; ensure poly_line was set."
+            "Polynomial features for the regression overlay were not initialized."
         )
     if profile.x_bounds is None:
         raise ValueError("x_bounds not set in profile.")
@@ -790,7 +804,8 @@ def _build_prediction_grid(
         raise ValueError("Polynomial overlay requires finite x bounds.")
     if x_max < x_min:
         x_min, x_max = x_max, x_min
-    if math.isclose(x_min, x_max):
+    # Collapse only a constant range, not a narrow range at a large offset.
+    if x_min == x_max:
         return np.array([x_min], dtype=float)
     return np.linspace(x_min, x_max, num=grid_size)
 
