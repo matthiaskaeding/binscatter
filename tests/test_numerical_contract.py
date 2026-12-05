@@ -689,16 +689,10 @@ def test_an_all_null_column_is_refused_as_a_data_problem(column):
     assert "float()" not in str(excinfo.value)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#95: the refusal names x whichever column is unusable"
-)
-@pytest.mark.parametrize("column", ["y", "z"])
-def test_the_refusal_names_the_column_at_fault(column):
-    """Every empty column is reported as a problem with the distribution of ``x``.
-
-    The message is right about what happened -- there were not two distinct bin
-    edges -- and wrong about where to look, which is the part a user acts on.
-    """
+@pytest.mark.parametrize("column", ["x", "y", "z"])
+@pytest.mark.parametrize("num_bins", [5, "rot", "dpi"])
+def test_the_refusal_names_the_column_at_fault(column, num_bins):
+    """Diagnose the column that removed every complete observation."""
     controls = ["z"] if column == "z" else None
 
     with pytest.raises(ValueError, match=rf"\b{column}\b"):
@@ -707,9 +701,23 @@ def test_the_refusal_names_the_column_at_fault(column):
             "x",
             "y",
             controls=controls,
-            num_bins=5,
+            num_bins=num_bins,
             return_type="native",
         )
+
+
+@pytest.mark.quick
+def test_disjoint_missing_values_leave_no_usable_rows():
+    frame = pd.DataFrame({"x": [1.0, np.nan], "y": [np.nan, 2.0]})
+    with pytest.raises(ValueError, match="No usable rows remain"):
+        binscatter(frame, "x", "y", num_bins=5)
+
+
+def test_native_null_typed_axis_is_reported_as_unusable():
+    pl = pytest.importorskip("polars")
+    frame = pl.DataFrame({"revenue": [None, None], "units": [1, 2]}).lazy()
+    with pytest.raises(ValueError, match="No usable values in column 'revenue'"):
+        binscatter(frame, "revenue", "units", num_bins=5)
 
 
 def test_an_empty_frame_is_refused_as_a_data_problem():

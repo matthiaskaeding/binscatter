@@ -6,6 +6,10 @@
 
 - Pin the local and CI type checks to ty 1.0.0 and check against installed pandas, Polars, and DuckDB. Only missing PySpark imports are allowed in the fast environment.
 
+### Fixed
+
+- Name unusable input columns when missing or non-finite values leave nothing to bin.
+
 ## 0.5.0 - 2026-08-16
 
 ### Added

@@ -794,20 +794,15 @@ def test_reserved_output_bin_name_has_a_clear_input_error(role):
 
 @pytest.mark.quick
 @pytest.mark.parametrize("df_type", DF_TYPE_PARAMS)
-def test_unusable_x_column_names_the_distribution_not_the_coercion(df_type):
-    """An all-null x reaches the caller as the error about x, not ``float(None)``.
-
-    Every backend returns ``None`` for each requested quantile here. Coercing those
-    raised ``float() argument must be ... not 'NoneType'``, which names neither the
-    column nor the cause; they are dropped instead, so the caller sees too few edges.
-    """
+def test_unusable_x_column_names_the_column_not_the_coercion(df_type):
+    """Name the unusable x column, regardless of backend quantile behavior."""
     frame = pd.DataFrame(
         {
             "x0": [np.nan, np.inf, -np.inf, None],
             "y0": [1.0, 2.0, 3.0, 4.0],
         }
     )
-    with pytest.raises(ValueError, match="distribution of the x column"):
+    with pytest.raises(ValueError, match=r"No usable values in column.*'x0'"):
         binscatter(conv(frame, df_type), "x0", "y0", num_bins=4)
 
 
