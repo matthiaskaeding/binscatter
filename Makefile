@@ -24,7 +24,7 @@ lint:
 	uv tool run ruff@0.16.1 check --fix
 
 ty:
-	uv tool run ty@latest check src
+	uv run ty check src
 
 ok:
 	@$(MAKE) lint
