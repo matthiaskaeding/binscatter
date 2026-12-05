@@ -45,6 +45,7 @@ import pandas as pd
 import pytest
 
 from binscatter import binscatter
+from tests.conftest import convert_to_backend, to_pandas_native
 
 #: A location large enough to dominate the spread of the shifted column without
 #: coming anywhere near the range of a float. Roughly what a POSIX timestamp, a
@@ -379,13 +380,13 @@ def test_extreme_control_scales_agree_with_the_latent_control(scale):
     np.testing.assert_allclose(scaled, baseline, rtol=RTOL, atol=ATOL)
 
 
-@pytest.mark.xfail(strict=True, reason=UNCENTERED_MOMENTS)
-def test_large_integer_controls_agree_with_their_scaled_copy():
+@pytest.mark.parametrize("backend", ["pandas", "polars", "duckdb", "dask"])
+def test_large_integer_controls_agree_with_their_scaled_copy(backend):
     """Integer identifiers big enough that their squares leave the int64 range.
 
-    Nine-digit integers are ordinary data -- account numbers, populations, cents.
-    Their cross-products are not representable, so an aggregation that stays in
-    integer arithmetic wraps, and one that casts late loses the low bits.
+    Large integer controls arise in counts or monetary amounts. Their
+    cross-products exceed int64, so backends can wrap or raise before the
+    aggregate can be cast to floating point.
     """
     rng = np.random.default_rng(101)
     x = rng.normal(size=1200)
@@ -393,10 +394,19 @@ def test_large_integer_controls_agree_with_their_scaled_copy():
     y = 2.0 * x + 1e-9 * z + rng.normal(scale=0.1, size=x.size)
     frame = pd.DataFrame({"x": x, "y": y, "z": z})
 
-    baseline = dots(
-        frame.assign(scaled=frame["z"] / 1e9), controls=["scaled"], num_bins=10
-    )
-    actual = dots(frame, controls=["z"], num_bins=10)
+    def values(data, control):
+        out = binscatter(
+            convert_to_backend(data, backend),
+            "x",
+            "y",
+            controls=[control],
+            num_bins=10,
+            return_type="native",
+        )
+        return to_pandas_native(out).sort_values("bin")["y"].to_numpy(dtype=float)
+
+    baseline = values(frame.assign(scaled=frame["z"] / 1e9), "scaled")
+    actual = values(frame, "z")
 
     np.testing.assert_allclose(actual, baseline, rtol=1e-9, atol=1e-9)
 

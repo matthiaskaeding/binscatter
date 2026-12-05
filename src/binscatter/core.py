@@ -1105,8 +1105,9 @@ def clean_df(
     # its own category.
     df_filtered = _remove_bad_values(df, cols_numeric, cols_cat)
 
+    schema = df.collect_schema() if controls else None
     if categorical:
-        schema = df.collect_schema()
+        assert schema is not None
         float_cats = [c for c in categorical if schema[c].is_float()]
         if float_cats:
             msg = (
@@ -1119,6 +1120,16 @@ def clean_df(
 
     numeric_controls = tuple(c for c in controls if c in cols_numeric)
     categorical_controls = tuple(c for c in controls if c in cols_cat)
+
+    # Promote integer-valued numeric controls before the backend multiplies or
+    # sums them. Casting a collected aggregate cannot undo integer overflow.
+    # Do not cast an integer-coded categorical control: its labels are exact.
+    if schema is not None:
+        integer_controls = [c for c in numeric_controls if schema[c].is_integer()]
+        if integer_controls:
+            df_filtered = df_filtered.with_columns(
+                nw.col(c).cast(nw.Float64).alias(c) for c in integer_controls
+            )
 
     return df_filtered.lazy(), is_lazy_input, numeric_controls, categorical_controls
 

@@ -9,6 +9,7 @@
 ### Fixed
 
 - Name unusable input columns when missing or non-finite values leave nothing to bin.
+- Large integer-valued numeric controls no longer overflow when forming regression moments (#95).
 
 ## 0.5.0 - 2026-08-16
 
