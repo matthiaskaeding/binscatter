@@ -35,7 +35,7 @@ covariate adjustment, confidence intervals, alternative bin selectors, regressio
 overlays, and dataframe-backend examples, see the
 [rendered demo notebook](https://github.com/matthiaskaeding/binscatter/blob/notebooks/demo.ipynb).
 For an opt-in, configurable Spark workload, see the
-[standalone large PySpark notebook](examples/pyspark-large.ipynb).
+[standalone large PySpark notebook](https://github.com/matthiaskaeding/binscatter/blob/main/examples/pyspark-large.ipynb).
 
 Use `regression_line=1` to overlay a linear fit (`2` for quadratic, `3` for
 cubic). The line fits the underlying observations, not the bin dots, and
