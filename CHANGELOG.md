@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Pin the local and CI type checks to ty 1.0.0 so new ty releases do not unexpectedly change the checks.
+- Pin the local and CI type checks to ty 1.0.0 and check against installed pandas, Polars, and DuckDB. Only missing PySpark imports are allowed in the fast environment.
 
 ## 0.5.0 - 2026-08-16
 

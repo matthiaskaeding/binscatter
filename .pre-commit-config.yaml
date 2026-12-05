@@ -23,6 +23,6 @@ repos:
     hooks:
       - id: ty
         name: ty
-        entry: uv tool run ty@1.0.0 check src
+        entry: uv run --no-default-groups --group ci ty check src
         language: system
         pass_filenames: false

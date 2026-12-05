@@ -12,6 +12,8 @@ on:
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: '3.11'
     steps:
     - name: Checkout
       uses: actions/checkout@v4
@@ -21,11 +23,6 @@ jobs:
 
     - name: Install Python
       run: uv python install 3.11
-
-    - name: Install project with dev dependencies
-      run: |
-        uv venv
-        uv pip install -e .
 
     # Pinned to match .pre-commit-config.yaml, and asserted a third time by
     # `required-version` in pyproject.toml so the three cannot drift apart
@@ -39,7 +36,7 @@ jobs:
       run: uv tool run ruff@0.16.1 check
 
     - name: Run ty
-      run: uv tool run ty@1.0.0 check src
+      run: uv run --no-default-groups --group ci ty check src
 
     - name: Run fast tests (skip PySpark)
       run: uv run --no-default-groups --group ci pytest tests

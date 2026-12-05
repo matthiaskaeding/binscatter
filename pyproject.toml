@@ -27,6 +27,7 @@ repository = "https://github.com/matthiaskaeding/binscatter"
 issues = "https://github.com/matthiaskaeding/binscatter/issues"
 
 [dependency-groups]
+typecheck = ["ty==1.0.0"]
 dev = [
   "kaleido>=0.2.1",
   "ipykernel>=6.29.5",
@@ -40,7 +41,7 @@ dev = [
   "pyspark>=4.0.0",
   "dask>=2025.7.0",
   "nbformat>=5.10.4",
-  "ty==1.0.0",
+  {include-group = "typecheck"},
   "statsmodels>=0.14.6",
   "binsreg==2.1.7",
   "prek>=0.2.24",
@@ -49,6 +50,7 @@ dev = [
   "hypothesis>=6.100",
 ]
 ci = [
+  {include-group = "typecheck"},
   "pytest>=8.3.5",
   "polars>=1.22.0",
   "pandas>=1.4.4",
@@ -79,8 +81,8 @@ required-version = "==0.16.1"
 ignore = ["BLE001", "S110"]
 
 [tool.ty.analysis]
-# CI type-checks a base install, without the optional dataframe backends.
-allowed-unresolved-imports = ["pandas", "polars", "duckdb", "pyspark.**"]
+# The fast CI environment includes the other backends but skips PySpark.
+allowed-unresolved-imports = ["pyspark.**"]
 
 [tool.uv]
 
