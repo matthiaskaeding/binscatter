@@ -222,6 +222,7 @@ def binscatter(
     )  # "-" in col names can cause issues
     bin_name = f"bins____{distinct_suffix}"
 
+    df_in = df
     df, is_lazy_input, numeric_columns, categorical_columns = clean_df(
         df, controls, x, y, categorical
     )
@@ -233,53 +234,65 @@ def binscatter(
         len(categorical_columns),
     )
 
-    df_with_regression_features, regression_features, absorbed_fes = (
-        add_regression_features(
-            df,
-            numeric_controls=numeric_columns,
-            categorical_controls=categorical_columns,
-        )
-    )
-    logger.debug("[binscatter] regression features total=%d", len(regression_features))
-    if poly_line is not None:
-        (
-            df_with_regression_features,
-            polynomial_features,
-        ) = add_polynomial_features(
-            df_with_regression_features,
-            x_name=x,
-            degree=poly_line,
-            distinct_suffix=distinct_suffix,
+    try:
+        df_with_regression_features, regression_features, absorbed_fes = (
+            add_regression_features(
+                df,
+                numeric_controls=numeric_columns,
+                categorical_controls=categorical_columns,
+            )
         )
         logger.debug(
-            "[binscatter] polynomial features total=%d", len(polynomial_features)
+            "[binscatter] regression features total=%d", len(regression_features)
         )
-    else:
-        polynomial_features = ()
-        logger.debug("[binscatter] polynomial features skipped")
+        if poly_line is not None:
+            (
+                df_with_regression_features,
+                polynomial_features,
+            ) = add_polynomial_features(
+                df_with_regression_features,
+                x_name=x,
+                degree=poly_line,
+                distinct_suffix=distinct_suffix,
+            )
+            logger.debug(
+                "[binscatter] polynomial features total=%d", len(polynomial_features)
+            )
+        else:
+            polynomial_features = ()
+            logger.debug("[binscatter] polynomial features skipped")
 
-    if auto_bins == "rot":
-        computed_num_bins = _select_rule_of_thumb_bins(
-            df_with_regression_features, x, y, regression_features, absorbed_fes
-        )
-        logger.info(
-            "Selected %d bins using rule-of-thumb (ROT) selector", computed_num_bins
-        )
-    elif auto_bins == "dpi":
-        computed_num_bins = _select_dpi_bins(
-            df_with_regression_features, x, y, regression_features, absorbed_fes
-        )
-        logger.info(
-            "Selected %d bins using direct plug-in (DPI) selector", computed_num_bins
-        )
-    else:
-        computed_num_bins = manual_bins
+        if auto_bins == "rot":
+            computed_num_bins = _select_rule_of_thumb_bins(
+                df_with_regression_features, x, y, regression_features, absorbed_fes
+            )
+            logger.info(
+                "Selected %d bins using rule-of-thumb (ROT) selector", computed_num_bins
+            )
+        elif auto_bins == "dpi":
+            computed_num_bins = _select_dpi_bins(
+                df_with_regression_features, x, y, regression_features, absorbed_fes
+            )
+            logger.info(
+                "Selected %d bins using direct plug-in (DPI) selector",
+                computed_num_bins,
+            )
+        else:
+            computed_num_bins = manual_bins
 
-    # Compute quantiles and deduplicate
-    compute_quantiles = configure_compute_quantiles(
-        computed_num_bins, df_with_regression_features.implementation
-    )
-    quantiles = compute_quantiles(df_with_regression_features, x)
+        # Compute quantiles and deduplicate
+        compute_quantiles = configure_compute_quantiles(
+            computed_num_bins, df_with_regression_features.implementation
+        )
+        quantiles = compute_quantiles(df_with_regression_features, x)
+    except Exception as err:
+        # Backend exceptions need not share a common base beyond Exception.
+        if message := _empty_input_message(df_in, (x, y, *controls)):
+            raise ValueError(message) from err
+        raise
+
+    if not quantiles and (message := _empty_input_message(df_in, (x, y, *controls))):
+        raise ValueError(message)
     unique_quantiles = tuple(dict.fromkeys(quantiles))
     logger.debug(
         "[binscatter] quantiles total=%d unique=%d",
@@ -905,6 +918,45 @@ def make_plot_plotly(
     return figure
 
 
+def _empty_input_message(df_in: IntoDataFrame, columns: tuple[str, ...]) -> str | None:
+    """Explain empty complete-case data without rescanning successful fits."""
+    try:
+        df = nw.from_native(df_in).lazy()
+        schema = df.collect_schema()
+        usable = []
+        for name in columns:
+            col = nw.col(name)
+            valid = ~col.is_null()
+            if schema[name].is_numeric():
+                valid = valid & col.is_finite() & ~col.is_nan()
+            usable.append(valid.fill_null(False))
+
+        counts = df.select(
+            nw.len().alias("rows"),
+            reduce(operator.and_, usable).cast(nw.Int64).sum().alias("complete_rows"),
+            *(
+                valid.cast(nw.Int64).sum().alias(f"usable_{i}")
+                for i, valid in enumerate(usable)
+            ),
+        ).collect()
+        if not counts.item(0, "rows"):
+            return "Input dataframe is empty; provide data to form bins."
+        if counts.item(0, "complete_rows"):
+            return None
+        empty_columns = [
+            name for i, name in enumerate(columns) if not counts.item(0, f"usable_{i}")
+        ]
+    except Exception:  # diagnostics must not hide an unrelated backend failure
+        logger.debug("Could not diagnose empty input", exc_info=True)
+        return None
+
+    if empty_columns:
+        names = ", ".join(repr(name) for name in empty_columns)
+        label = "column" if len(empty_columns) == 1 else "columns"
+        return f"No usable values in {label} {names}; check for missing or non-finite data."
+    return "No usable rows remain after dropping missing or non-finite values."
+
+
 def _remove_bad_values(
     df: nw.LazyFrame, cols_numeric: Iterable[str], cols_cat: Iterable[str]
 ) -> nw.LazyFrame:
@@ -1038,9 +1090,13 @@ def clean_df(
         msg = f"Unknown control columns (neither numeric nor categorical): {missing_controls}"
         raise TypeError(msg)
     if x not in cols_numeric:
+        if message := _empty_input_message(df_in, (x,)):
+            raise ValueError(message)
         msg = f"x column '{x}' must be numeric"
         raise TypeError(msg)
     if y not in cols_numeric:
+        if message := _empty_input_message(df_in, (y,)):
+            raise ValueError(message)
         msg = f"y column '{y}' must be numeric"
         raise TypeError(msg)
 
