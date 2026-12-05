@@ -31,9 +31,14 @@ binscatter(df, "age", "systolic_bp")
 <img src="https://raw.githubusercontent.com/matthiaskaeding/binscatter/images/images/readme/nhanes_age_bp.png" alt="Binscatter of age and average systolic blood pressure in the NHANES example data" width="640" />
 
 `binscatter` automatically chooses the number of bins with the DPI selector. For
-covariate adjustment, confidence intervals, alternative bin selectors, polynomial
+covariate adjustment, confidence intervals, alternative bin selectors, regression
 overlays, and dataframe-backend examples, see the
 [rendered demo notebook](https://github.com/matthiaskaeding/binscatter/blob/notebooks/demo.ipynb).
+
+Use `regression_line=1` to overlay a linear fit (`2` for quadratic, `3` for
+cubic). The line fits the underlying observations, not the bin dots, and
+is evaluated at average controls when supplied. Existing `poly_line=` calls
+still work.
 
 
 ## High-dimensional categorical controls
