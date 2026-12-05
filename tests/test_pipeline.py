@@ -2,6 +2,7 @@ import narwhals as nw
 import pandas as pd
 import pytest
 
+from binscatter import binscatter, core
 from binscatter.core import _clean_controls, add_regression_features, clean_df
 from tests.conftest import DF_BACKENDS, convert_to_backend
 
@@ -79,3 +80,35 @@ def test_every_categorical_is_absorbed(df_type):
     assert absorbed == ("cat_hi", "cat_lo"), "both absorbed, by descending cardinality"
     assert not dummy_cols, "absorbed columns must not reach the dummy builder"
     assert features == ()
+
+
+@pytest.mark.parametrize(
+    "x, cat, message",
+    [
+        ([1.0, 2.0], [None, None], "No usable values in column 'cat'"),
+        ([None, 2.0], ["a", None], "No usable rows remain"),
+        ([1.0, 2.0], ["a", "b"], None),
+    ],
+    ids=["all-null-control", "no-complete-rows", "valid-data"],
+)
+def test_feature_builder_failure_gets_empty_input_diagnostic(
+    monkeypatch, x, cat, message
+):
+    """Report empty data when a backend fails early, but preserve other errors."""
+    pl = pytest.importorskip("polars")
+
+    frame = pl.DataFrame({"x": x, "y": [2.0, 3.0], "cat": cat}).lazy()
+    error = pl.exceptions.InvalidOperationError("cannot build regression features")
+
+    def fail(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(core, "add_regression_features", fail)
+    if message is None:
+        with pytest.raises(pl.exceptions.InvalidOperationError) as caught:
+            binscatter(frame, "x", "y", controls=["cat"], num_bins=5)
+        assert caught.value is error
+    else:
+        with pytest.raises(ValueError, match=message) as caught:
+            binscatter(frame, "x", "y", controls=["cat"], num_bins=5)
+        assert caught.value.__cause__ is error

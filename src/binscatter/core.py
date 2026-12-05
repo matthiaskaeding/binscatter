@@ -234,32 +234,34 @@ def binscatter(
         len(categorical_columns),
     )
 
-    df_with_regression_features, regression_features, absorbed_fes = (
-        add_regression_features(
-            df,
-            numeric_controls=numeric_columns,
-            categorical_controls=categorical_columns,
-        )
-    )
-    logger.debug("[binscatter] regression features total=%d", len(regression_features))
-    if poly_line is not None:
-        (
-            df_with_regression_features,
-            polynomial_features,
-        ) = add_polynomial_features(
-            df_with_regression_features,
-            x_name=x,
-            degree=poly_line,
-            distinct_suffix=distinct_suffix,
+    try:
+        df_with_regression_features, regression_features, absorbed_fes = (
+            add_regression_features(
+                df,
+                numeric_controls=numeric_columns,
+                categorical_controls=categorical_columns,
+            )
         )
         logger.debug(
-            "[binscatter] polynomial features total=%d", len(polynomial_features)
+            "[binscatter] regression features total=%d", len(regression_features)
         )
-    else:
-        polynomial_features = ()
-        logger.debug("[binscatter] polynomial features skipped")
+        if poly_line is not None:
+            (
+                df_with_regression_features,
+                polynomial_features,
+            ) = add_polynomial_features(
+                df_with_regression_features,
+                x_name=x,
+                degree=poly_line,
+                distinct_suffix=distinct_suffix,
+            )
+            logger.debug(
+                "[binscatter] polynomial features total=%d", len(polynomial_features)
+            )
+        else:
+            polynomial_features = ()
+            logger.debug("[binscatter] polynomial features skipped")
 
-    try:
         if auto_bins == "rot":
             computed_num_bins = _select_rule_of_thumb_bins(
                 df_with_regression_features, x, y, regression_features, absorbed_fes
@@ -283,7 +285,8 @@ def binscatter(
             computed_num_bins, df_with_regression_features.implementation
         )
         quantiles = compute_quantiles(df_with_regression_features, x)
-    except (ValueError, RuntimeError) as err:
+    except Exception as err:
+        # Backend exceptions need not share a common base beyond Exception.
         if message := _empty_input_message(df_in, (x, y, *controls)):
             raise ValueError(message) from err
         raise

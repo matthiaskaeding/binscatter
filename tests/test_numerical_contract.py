@@ -720,6 +720,21 @@ def test_native_null_typed_axis_is_reported_as_unusable():
         binscatter(frame, "revenue", "units", num_bins=5)
 
 
+@pytest.mark.parametrize(
+    "x, cat, message",
+    [
+        ([1.0, 2.0], [None, None], "No usable values in column 'cat'"),
+        ([None, 2.0], ["a", None], "No usable rows remain"),
+    ],
+    ids=["all-null-control", "no-complete-rows"],
+)
+def test_missing_values_with_categorical_controls(x, cat, message):
+    pl = pytest.importorskip("polars")
+    frame = pl.DataFrame({"x": x, "y": [2.0, 3.0], "cat": cat}).lazy()
+    with pytest.raises(ValueError, match=message):
+        binscatter(frame, "x", "y", controls=["cat"], num_bins=5)
+
+
 def test_an_empty_frame_is_refused_as_a_data_problem():
     """Zero rows is the limiting case of the same problem."""
     frame = pd.DataFrame({"x": [], "y": []}, dtype=float)
