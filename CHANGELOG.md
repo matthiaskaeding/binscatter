@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Pin the local and CI type checks to ty 1.0.0 so new ty releases do not unexpectedly change the checks.
+
 ## 0.5.0 - 2026-08-16
 
 ### Added

@@ -23,6 +23,6 @@ repos:
     hooks:
       - id: ty
         name: ty
-        entry: uv tool run ty check src
+        entry: uv tool run ty@1.0.0 check src
         language: system
         pass_filenames: false
