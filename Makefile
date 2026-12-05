@@ -24,7 +24,7 @@ lint:
 	uv tool run ruff@0.16.1 check --fix
 
 ty:
-	uv run --no-default-groups --group ci ty check src
+	uv run ty check src
 
 ok:
 	@$(MAKE) lint
