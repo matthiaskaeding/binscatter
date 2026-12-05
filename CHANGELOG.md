@@ -5,6 +5,7 @@
 ### Added
 
 - Added `regression_line=` as a clearer name for the existing polynomial overlay; `poly_line=` still works.
+- Added a standalone, configurable demo for large PySpark DataFrames.
 
 ### Changed
 
