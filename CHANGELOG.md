@@ -15,6 +15,7 @@
 - Name unusable input columns when missing or non-finite values leave nothing to bin.
 - Large integer-valued numeric controls no longer overflow when forming regression moments (#95).
 - Regression overlays no longer collapse to one point when a nonconstant x range has a large offset.
+- Reject boolean degrees for regression overlays, including the legacy `poly_line=` keyword.
 
 ## 0.5.0 - 2026-08-16
 

@@ -188,20 +188,18 @@ def binscatter(
             "num_bins must be an integer or one of 'dpi', 'rot', "
             f"'rule-of-thumb'; got {num_bins!r}."
         )
+    line_option = "poly_line"
     if regression_line is not None:
         if poly_line is not None:
             raise TypeError("Pass either regression_line or poly_line, not both")
-        if isinstance(regression_line, bool) or not isinstance(regression_line, int):
-            raise TypeError("regression_line must be an integer in {1, 2, 3}")
-        if regression_line not in (1, 2, 3):
-            raise ValueError("regression_line must be one of {1, 2, 3}")
+        line_option = "regression_line"
         poly_line = regression_line
 
     if poly_line is not None:
-        if not isinstance(poly_line, int):
-            raise TypeError("poly_line must be an integer in {1, 2, 3}")
+        if isinstance(poly_line, bool) or not isinstance(poly_line, int):
+            raise TypeError(f"{line_option} must be an integer in {{1, 2, 3}}")
         if poly_line not in (1, 2, 3):
-            raise ValueError("poly_line must be one of {1, 2, 3}")
+            raise ValueError(f"{line_option} must be one of {{1, 2, 3}}")
     if ci not in ("none", "pointwise", "rbc"):
         msg = f"Invalid ci option: {ci}. Expected one of 'none', 'pointwise', 'rbc'."
         raise ValueError(msg)
@@ -722,7 +720,7 @@ def _fit_polynomial_line(
 ) -> PolynomialFit:
     if not profile.polynomial_features or len(profile.polynomial_features) < degree:
         raise ValueError(
-            "Polynomial features not initialized; ensure poly_line was set."
+            "Polynomial features for the regression overlay were not initialized."
         )
     if profile.x_bounds is None:
         raise ValueError("x_bounds not set in profile.")

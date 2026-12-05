@@ -53,20 +53,22 @@ def test_regression_line_rejects_both_keywords():
         binscatter(data, "x", "y", num_bins=2, regression_line=1, poly_line=1)
 
 
+@pytest.mark.parametrize("keyword", ["regression_line", "poly_line"])
 @pytest.mark.parametrize(
     ("degree", "error"),
     [
         (True, TypeError),
+        (False, TypeError),
         (1.0, TypeError),
         ("1", TypeError),
         (0, ValueError),
         (4, ValueError),
     ],
 )
-def test_regression_line_validates_degree(degree, error):
+def test_regression_line_validates_degree(keyword, degree, error):
     data = pd.DataFrame({"x": [0.0, 1.0, 2.0], "y": [2.0, 1.0, 0.0]})
-    with pytest.raises(error, match="regression_line must be"):
-        binscatter(data, "x", "y", num_bins=2, regression_line=degree)
+    with pytest.raises(error, match=f"^{keyword} must be"):
+        binscatter(data, "x", "y", num_bins=2, **{keyword: degree})
 
 
 def test_regression_grid_keeps_nonconstant_ranges_at_large_offsets():
