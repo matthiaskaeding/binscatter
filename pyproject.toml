@@ -78,8 +78,9 @@ required-version = "==0.16.1"
 # construct an optional backend must degrade to "unavailable", not propagate.
 ignore = ["BLE001", "S110"]
 
-[tool.ty.rules]
-import-not-found = "ignore"
+[tool.ty.analysis]
+# CI type-checks a base install, without the optional dataframe backends.
+allowed-unresolved-imports = ["pandas", "polars", "duckdb", "pyspark.**"]
 
 [tool.uv]
 
